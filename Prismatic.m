@@ -2,66 +2,88 @@
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 
-static UIVisualEffect *PRSCreateGlassEffect(void) {
-    if (@available(iOS 26.0, *)) {
-        return [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
-    }
+static NSInteger const PRSTestBoxTag = 827461;
 
-    return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial];
-}
+static void PRSShowTestBox(void) {
+    UIApplication *app = UIApplication.sharedApplication;
 
-static void PRSApplyLiquidGlassAppearance(void) {
+    UIWindow *window = nil;
+
     if (@available(iOS 13.0, *)) {
+        for (UIScene *scene in app.connectedScenes) {
+            if (![scene isKindOfClass:UIWindowScene.class]) continue;
 
-        UIVisualEffect *glassEffect = PRSCreateGlassEffect();
+            UIWindowScene *windowScene = (UIWindowScene *)scene;
 
-        // Navigation bar appearance
-        UINavigationBarAppearance *navigationAppearance =
-            [[UINavigationBarAppearance alloc] init];
+            if (windowScene.activationState !=
+                UISceneActivationStateForegroundActive) continue;
 
-        [navigationAppearance configureWithTransparentBackground];
-        navigationAppearance.backgroundEffect = glassEffect;
-        navigationAppearance.backgroundColor = UIColor.clearColor;
-        navigationAppearance.shadowColor = UIColor.clearColor;
+            for (UIWindow *candidate in windowScene.windows) {
+                if (candidate.isKeyWindow) {
+                    window = candidate;
+                    break;
+                }
+            }
 
-        UINavigationBar *navigationBars = UINavigationBar.appearance;
-
-        navigationBars.standardAppearance = navigationAppearance;
-        navigationBars.scrollEdgeAppearance = navigationAppearance;
-        navigationBars.compactAppearance = navigationAppearance;
-
-        if (@available(iOS 15.0, *)) {
-            navigationBars.compactScrollEdgeAppearance = navigationAppearance;
+            if (window) break;
         }
-
-        // Tab bar appearance
-        UITabBarAppearance *tabAppearance =
-            [[UITabBarAppearance alloc] init];
-
-        [tabAppearance configureWithTransparentBackground];
-        tabAppearance.backgroundEffect = glassEffect;
-        tabAppearance.backgroundColor = UIColor.clearColor;
-        tabAppearance.shadowColor = UIColor.clearColor;
-
-        UITabBar *tabBars = UITabBar.appearance;
-
-        tabBars.standardAppearance = tabAppearance;
-
-        if (@available(iOS 15.0, *)) {
-            tabBars.scrollEdgeAppearance = tabAppearance;
-        }
-
-        // Search bar appearance
-        UISearchBar *searchBars = UISearchBar.appearance;
-        searchBars.translucent = YES;
     }
+
+    if (!window) {
+        NSLog(@"[Prismatic] No active window found");
+        return;
+    }
+
+    if ([window viewWithTag:PRSTestBoxTag]) {
+        NSLog(@"[Prismatic] Test box already exists");
+        return;
+    }
+
+    UIView *box = [[UIView alloc] init];
+
+    box.tag = PRSTestBoxTag;
+    box.translatesAutoresizingMaskIntoConstraints = NO;
+    box.backgroundColor = UIColor.whiteColor;
+    box.layer.cornerRadius = 12;
+    box.layer.borderWidth = 3;
+    box.layer.borderColor = UIColor.blackColor.CGColor;
+    box.userInteractionEnabled = NO;
+
+    UILabel *label = [[UILabel alloc] init];
+    label.text = @"PRISMATIC";
+    label.textColor = UIColor.blackColor;
+    label.font = [UIFont boldSystemFontOfSize:20];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+
+    [box addSubview:label];
+    [window addSubview:box];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [box.centerXAnchor constraintEqualToAnchor:window.centerXAnchor],
+        [box.centerYAnchor constraintEqualToAnchor:window.centerYAnchor],
+        [box.widthAnchor constraintEqualToConstant:180],
+        [box.heightAnchor constraintEqualToConstant:120],
+
+        [label.centerXAnchor constraintEqualToAnchor:box.centerXAnchor],
+        [label.centerYAnchor constraintEqualToAnchor:box.centerYAnchor]
+    ]];
+
+    NSLog(@"[Prismatic] TEST BOX DISPLAYED");
 }
 
 __attribute__((constructor))
 static void PRSInitialize(void) {
-    @autoreleasepool {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            PRSApplyLiquidGlassAppearance();
-        });
-    }
+    NSLog(@"[Prismatic] Constructor executed");
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+        PRSShowTestBox();
+    });
+
+    [[NSNotificationCenter defaultCenter]
+        addObserverForName:UIApplicationDidBecomeActiveNotification
+        object:nil
+        queue:NSOperationQueue.mainQueue
+        usingBlock:^(NSNotification *notification) {
+            PRSShowTestBox();
+        }];
 }
